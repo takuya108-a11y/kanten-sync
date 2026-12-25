@@ -7,13 +7,13 @@
 <style>
   body { background:#0B0C10; color:#fff; font-family:sans-serif; text-align:center; padding-top:60px; margin:0; }
   button { background:#0088FF; color:#fff; border:none; border-radius:16px; padding:24px 40px; font-size:22px; font-weight:bold; cursor:pointer; }
-  #log { margin-top:24px; color:#00E5FF; font-size:16px; padding:0 20px; }
+  #log { margin-top:24px; color:#00E5FF; font-size:16px; padding:0 20px; word-break:break-all; }
 </style>
 </head>
 <body>
   <h2>Kanten 時刻同期</h2>
   <button onclick="syncTime()">今すぐ時刻を合わせる</button>
-  <div id="log">カンテンの「SYNC」ボタンを押してからタップ</div>
+  <div id="log">カンの「SYNC」ボタンを押してからタップ</div>
 
 <script>
 async function syncTime() {
@@ -21,10 +21,9 @@ async function syncTime() {
   try {
     log.textContent = '近くの機器を検索中...';
     const device = await navigator.bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: [0xFFF0]
+      filters: [{ services: [0xFFF0] }]
     });
-    log.textContent = '接続中...';
+    log.textContent = '接続中: ' + (device.name || 'Kanten');
     const server = await device.gatt.connect();
     const service = await server.getPrimaryService(0xFFF0);
     const char = await service.getCharacteristic(0xFFF2);
@@ -33,10 +32,14 @@ async function syncTime() {
     const pad = n => String(n).padStart(2, '0');
     const str = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
 
-    await char.writeValueWithoutResponse(new TextEncoder().encode(str));
+    if (char.writeValueWithoutResponse) {
+      await char.writeValueWithoutResponse(new TextEncoder().encode(str));
+    } else {
+      await char.writeValue(new TextEncoder().encode(str));
+    }
     log.textContent = '同期完了！ (' + str + ')';
   } catch (e) {
-    log.textContent = 'エラー: ' + e;
+    log.textContent = 'エラー: ' + (e.message || e);
   }
 }
 </script>
